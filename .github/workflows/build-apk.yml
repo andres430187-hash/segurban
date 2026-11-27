@@ -27,25 +27,35 @@ jobs:
         with:
           gradle-version: '8.4'
 
-      - name: Generar llave de firma (Keystore) y mostrar SHA-256
+      - name: Preparar llave de firma (Keystore) y mostrar SHA-256
         run: |
-          keytool -genkeypair -v \
-            -keystore release.keystore \
-            -alias crediguard \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass CrediGuard2026! \
-            -keypass CrediGuard2026! \
-            -dname "CN=CrediGuard, OU=MDM, O=Agencia, L=BA, S=BA, C=AR"
+          if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > release.keystore
+          else
+            keytool -genkeypair -v \
+              -keystore release.keystore \
+              -alias crediguard \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass CrediGuard2026! \
+              -keypass CrediGuard2026! \
+              -dname "CN=CrediGuard, OU=MDM, O=Agencia, L=BA, S=BA, C=AR"
+          fi
 
           echo "========================================================"
           echo "COPIA ESTE SHA-256 (SIN DOS PUNTOS) PARA TU PANEL QR:"
           keytool -list -v -keystore release.keystore -alias crediguard -storepass CrediGuard2026! | grep "SHA256:" | sed 's/.*SHA256: //g' | tr -d ':'
           echo "========================================================"
 
-      - name: Compilar APK Release
-        run: gradle assembleRelease
+      - name: Compilar y firmar APK Release
+        run: |
+          KEYSTORE_PATH="$(pwd)/release.keystore"
+          gradle assembleRelease \
+            -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
+            -Pandroid.injected.signing.store.password="CrediGuard2026!" \
+            -Pandroid.injected.signing.key.alias="crediguard" \
+            -Pandroid.injected.signing.key.password="CrediGuard2026!"
 
       - name: Publicar APK en GitHub Releases
         uses: softprops/action-gh-release@v2
