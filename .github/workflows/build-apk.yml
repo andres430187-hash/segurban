@@ -1,0 +1,55 @@
+name: Compilar APK CrediGuard DPC
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+
+      - name: Generar llave de firma (Keystore) y mostrar SHA-256
+        run: |
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias crediguard \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass CrediGuard2026! \
+            -keypass CrediGuard2026! \
+            -dname "CN=CrediGuard, OU=MDM, O=Agencia, L=BA, S=BA, C=AR"
+
+          echo "========================================================"
+          echo "COPIA ESTE SHA-256 (SIN DOS PUNTOS) PARA TU PANEL QR:"
+          keytool -list -v -keystore release.keystore -alias crediguard -storepass CrediGuard2026! | grep "SHA256:" | sed 's/.*SHA256: //g' | tr -d ':'
+          echo "========================================================"
+
+      - name: Compilar APK Release
+        run: gradle assembleRelease
+
+      - name: Publicar APK en GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-dpc
+          name: CrediGuard DPC v1.0
+          files: app/build/outputs/apk/release/app-release.apk
