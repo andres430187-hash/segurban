@@ -2,7 +2,6 @@ package com.crediguard.dpc
 
 import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
@@ -26,8 +25,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        AdminReceiver.applyHardeningPolicies(this)
-        AdminReceiver.scheduleSync(this)
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        if (dpm?.isDeviceOwnerApp(packageName) == true) {
+            AdminReceiver.applyHardeningPolicies(this)
+            AdminReceiver.scheduleSync(this)
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -78,9 +80,11 @@ class MainActivity : AppCompatActivity() {
         renderState()
     }
 
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         val prefs = getSharedPreferences("mdm_prefs", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("is_locked", false)) {
+            @Suppress("DEPRECATION")
             super.onBackPressed()
         }
     }
@@ -93,14 +97,16 @@ class MainActivity : AppCompatActivity() {
             "Este equipo se encuentra temporalmente restringido por cuota vencida. Comunícate con la agencia para regularizar el pago."
         )
 
-        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
 
         if (isLocked) {
             titleText.text = "EQUIPO BLOQUEADO POR MORA"
             titleText.setTextColor(Color.parseColor("#F87171"))
             messageText.text = msg
-            if (dpm.isLockTaskPermitted(packageName) && am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
+            if (dpm?.isLockTaskPermitted(packageName) == true &&
+                am?.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE
+            ) {
                 try {
                     startLockTask()
                 } catch (_: Exception) {
@@ -110,7 +116,7 @@ class MainActivity : AppCompatActivity() {
             titleText.text = "Equipo Activo y Al Día"
             titleText.setTextColor(Color.parseColor("#4ADE80"))
             messageText.text = "El servicio de protección de crédito está activo. Puedes cerrar esta ventana."
-            if (am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) {
+            if (am != null && am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) {
                 try {
                     stopLockTask()
                 } catch (_: Exception) {
