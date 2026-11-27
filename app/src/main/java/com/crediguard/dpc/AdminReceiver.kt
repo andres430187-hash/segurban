@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.PersistableBundle
 import android.os.UserManager
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -15,9 +16,18 @@ import java.util.concurrent.TimeUnit
 class AdminReceiver : DeviceAdminReceiver() {
 
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
-        val extras = intent.getParcelableExtra<PersistableBundle>(
-            DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE
-        )
+        super.onProfileProvisioningComplete(context, intent)
+
+        val extras: PersistableBundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(
+                DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE,
+                PersistableBundle::class.java
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE)
+        }
+
         val prefs = context.getSharedPreferences("mdm_prefs", Context.MODE_PRIVATE)
         extras?.getString("server_url")?.let {
             prefs.edit().putString("server_url", it).apply()
@@ -29,10 +39,13 @@ class AdminReceiver : DeviceAdminReceiver() {
         applyHardeningPolicies(context)
         scheduleSync(context)
 
-        val launch = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            val launch = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(launch)
+        } catch (_: Exception) {
         }
-        context.startActivity(launch)
     }
 
     override fun onEnabled(context: Context, intent: Intent) {
@@ -48,42 +61,46 @@ class AdminReceiver : DeviceAdminReceiver() {
             scheduleSync(context)
             val prefs = context.getSharedPreferences("mdm_prefs", Context.MODE_PRIVATE)
             if (prefs.getBoolean("is_locked", false)) {
-                val launch = Intent(context, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    val launch = Intent(context, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(launch)
+                } catch (_: Exception) {
                 }
-                context.startActivity(launch)
             }
         }
     }
 
     companion object {
         fun applyHardeningPolicies(context: Context) {
-            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+                ?: return
             val admin = ComponentName(context, AdminReceiver::class.java)
 
             if (dpm.isDeviceOwnerApp(context.packageName)) {
-                // Impide desinstalar el agente
-                dpm.setUninstallBlocked(admin, context.packageName, true)
-                // Impide restablecer de fábrica desde Ajustes
-                dpm.addUserRestriction(admin, UserManager.DISALLOW_FACTORY_RESET)
-                // Impide arrancar en Modo Seguro
-                dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
-                // Impide activar depuración USB por el cliente
-                dpm.addUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
-                // Impide agregar nuevos usuarios o cuentas de administrador
-                dpm.addUserRestriction(admin, UserManager.DISALLOW_ADD_USER)
-                // Habilita esta app para Modo Kiosco (LockTask)
-                dpm.setLockTaskPackages(admin, arrayOf(context.packageName))
+                try {
+                    dpm.setUninstallBlocked(admin, context.packageName, true)
+                    dpm.addUserRestriction(admin, UserManager.DISALLOW_FACTORY_RESET)
+                    dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
+                    dpm.addUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+                    dpm.addUserRestriction(admin, UserManager.DISALLOW_ADD_USER)
+                    dpm.setLockTaskPackages(admin, arrayOf(context.packageName))
+                } catch (_: SecurityException) {
+                }
             }
         }
 
         fun scheduleSync(context: Context) {
-            val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                "MdmStatusSync",
-                ExistingPeriodicWorkPolicy.KEEP,
-                request
-            )
+            try {
+                val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).build()
+                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                    "MdmStatusSync",
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    request
+                )
+            } catch (_: Exception) {
+            }
         }
     }
 }
