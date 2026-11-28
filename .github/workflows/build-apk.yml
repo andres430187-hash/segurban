@@ -23,14 +23,15 @@ jobs:
           distribution: 'temurin'
 
       - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.4'
 
-      - name: Preparar llave de firma (Keystore) y mostrar SHA-256
+      - name: Preparar llave de firma (Keystore)
         run: |
           if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > release.keystore
+            echo "Usando keystore fijo desde Secrets."
           else
             keytool -genkeypair -v \
               -keystore release.keystore \
@@ -41,12 +42,8 @@ jobs:
               -storepass CrediGuard2026! \
               -keypass CrediGuard2026! \
               -dname "CN=CrediGuard, OU=MDM, O=Agencia, L=BA, S=BA, C=AR"
+            echo "Keystore nuevo generado."
           fi
-
-          echo "========================================================"
-          echo "COPIA ESTE SHA-256 (SIN DOS PUNTOS) PARA TU PANEL QR:"
-          keytool -list -v -keystore release.keystore -alias crediguard -storepass CrediGuard2026! | grep "SHA256:" | sed 's/.*SHA256: //g' | tr -d ':'
-          echo "========================================================"
 
       - name: Compilar y firmar APK Release
         run: |
@@ -57,9 +54,24 @@ jobs:
             -Pandroid.injected.signing.key.alias="crediguard" \
             -Pandroid.injected.signing.key.password="CrediGuard2026!"
 
+      - name: Imprimir Checksum exacto para QR
+        run: |
+          python3 -c '
+          import subprocess, base64, re
+          out = subprocess.check_output(["keytool", "-printcert", "-jarfile", "app/build/outputs/apk/release/app-release.apk"]).decode()
+          m = re.search(r"SHA256:\s*([0-9A-Fa-f:]+)", out)
+          hex_str = m.group(1).replace(":", "")
+          b64 = base64.urlsafe_b64encode(bytes.fromhex(hex_str)).decode().rstrip("=")
+          print("========================================================")
+          print("SHA256 HEX:", hex_str)
+          print("COPIA ESTE CHECKSUM PARA EL QR (BASE64URL):", b64)
+          print("========================================================")
+          '
+
       - name: Publicar APK en GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0-dpc
           name: CrediGuard DPC v1.0
           files: app/build/outputs/apk/release/app-release.apk
+          overwrite: true
