@@ -25,12 +25,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
-        if (dpm?.isDeviceOwnerApp(packageName) == true) {
-            AdminReceiver.applyHardeningPolicies(this)
-            AdminReceiver.scheduleSync(this)
-        }
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
