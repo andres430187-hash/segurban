@@ -32,12 +32,11 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
                     val json = JSONObject(body)
                     val locked = json.optBoolean("locked", false)
                     val message = json.optString("message", "")
-                    prefs.edit()
-                        .putBoolean("is_locked", locked)
-                        .apply {
-                            if (message.isNotBlank()) putString("lock_message", message)
-                        }
-                        .apply()
+                    prefs.edit().apply {
+                        putBoolean("is_locked", locked)
+                        if (message.isNotBlank()) putString("lock_message", message)
+                        apply()
+                    }
 
                     if (locked) {
                         val intent = Intent(applicationContext, MainActivity::class.java).apply {
