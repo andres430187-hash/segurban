@@ -38,14 +38,6 @@ class AdminReceiver : DeviceAdminReceiver() {
 
         applyHardeningPolicies(context)
         scheduleSync(context)
-
-        try {
-            val launch = Intent(context, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(launch)
-        } catch (_: Exception) {
-        }
     }
 
     override fun onEnabled(context: Context, intent: Intent) {
