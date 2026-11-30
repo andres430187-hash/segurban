@@ -21,6 +21,8 @@ android {
             storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "CrediGuard2026!"
             keyAlias = System.getenv("KEY_ALIAS") ?: "crediguard"
             keyPassword = System.getenv("KEY_PASSWORD") ?: "CrediGuard2026!"
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
 
