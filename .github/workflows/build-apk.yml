@@ -61,24 +61,17 @@ jobs:
 
           "$APKSIGNER" verify --print-certs "$APK_PATH"
 
-          APKSIGNER="$APKSIGNER" APK_PATH="$APK_PATH" python3 -c '
-          import subprocess, base64, re, os
+          APK_PATH="$APK_PATH" python3 -c '
+          import hashlib, base64, os
 
-          out = subprocess.check_output(
-              [os.environ["APKSIGNER"], "verify", "--print-certs", os.environ["APK_PATH"]],
-              stderr=subprocess.STDOUT,
-              text=True,
-          )
+          with open(os.environ["APK_PATH"], "rb") as f:
+              digest = hashlib.sha256(f.read()).digest()
 
-          m = re.search(r"SHA-256 digest:\s*([0-9a-fA-F]{64})", out)
-          if not m:
-              raise RuntimeError("No se encontro SHA-256 digest en:\n" + out)
-
-          hex_str = m.group(1).lower()
-          b64url = base64.urlsafe_b64encode(bytes.fromhex(hex_str)).decode("ascii").rstrip("=")
+          hex_str = digest.hex()
+          b64url = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
           print("========================================================")
-          print("APK SHA-256 HEX:", hex_str)
+          print("APK FILE SHA-256 HEX:", hex_str)
           print("CHECKSUM PARA QR (BASE64URL):", b64url)
           print("========================================================")
           '
