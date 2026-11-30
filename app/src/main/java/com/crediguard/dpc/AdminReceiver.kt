@@ -24,12 +24,18 @@ class AdminReceiver : DeviceAdminReceiver() {
             }
 
             val prefs = context.getSharedPreferences("mdm_prefs", Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+
             extras?.getString("server_url")?.let {
-                prefs.edit().putString("server_url", it).apply()
+                editor.putString("server_url", it)
+            }
+            extras?.getString("imei")?.let {
+                editor.putString("imei", it)
             }
             extras?.getString("device_id")?.let {
-                prefs.edit().putString("device_id", it).apply()
+                editor.putString("device_id", it)
             }
+            editor.apply()
         } catch (e: Exception) {
             Log.e("CrediGuardDPC", "Error en provisioning: ${e.message}", e)
         }
@@ -37,6 +43,9 @@ class AdminReceiver : DeviceAdminReceiver() {
 
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
-        Log.d("CrediGuardDPC", "Device Admin habilitado")
+        try {
+            Log.d("CrediGuardDPC", "Device Admin habilitado")
+        } catch (_: Exception) {
+        }
     }
 }
